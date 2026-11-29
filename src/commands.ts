@@ -18,24 +18,29 @@ const SUBCOMMANDS: readonly { name: string; description: string }[] = [
   { name: "toggle", description: "Toggle strict gate on or off" },
   { name: "status", description: "Show gate status, inventory counts, and current combo" },
   { name: "list", description: "List discovered tools, skills, MCP servers, and dormant tools" },
-  { name: "activate", description: "Activate dormant/deferred tools by name" },
+  { name: "activate", description: "Pick or activate dormant/deferred tools by name" },
+  { name: "compose", description: "Plan and launch a combo workflow (/toolflow compose <task>)" },
   { name: "reset", description: "Clear active combo plan and restore initial tool set" },
-  { name: "help", description: "Show toolflow command help" },
+  { name: "help", description: "Explain how ToolFlow works and show commands" },
 ];
 
 export const TOOLFLOW_HELP_TEXT = [
-  "ToolFlow — Skill & Tool Synergy Orchestrator",
+  "ToolFlow - Skill & Tool Synergy Orchestrator",
   "",
-  "Usage:",
+  "How it works automatically:",
+  "  ToolFlow runs on every substantive chat message. Read tools (read, grep, find, ls)",
+  "  stay open; before the first file edit or shell command, the agent commits a quick",
+  "  toolflow(action='plan') and activates any needed dormant tools automatically.",
+  "",
+  "Commands & Agent controls:",
   "  /toolflow                 Open interactive Toolbox & Synergy Workbench",
-  "  /toolflow <task>          Generate and launch a tailored tool+skill combo",
-  "  /toolflow on | off        Enable or disable strict synergy gate (default: on)",
+  "  /toolflow compose <task>  Generate and launch a tailored tool+skill combo",
+  "  /toolflow on | off        Enable (default) or disable strict synergy gate",
   "  /toolflow toggle          Switch strict gate state",
-  "  /toolflow list            Print installed tools, skills, MCPs, and dormant tools",
-  "  /toolflow activate <name> Activate dormant/deferred tool(s)",
-  "  /toolflow status          Show gate status and active combo plan",
-  "  /toolflow reset           Reset run state and restore pre-toolflow active tools",
-  "  /toolflow help            Print this help message",
+  "  /toolflow activate [name] Interactive picker (or name) for dormant/deferred tools",
+  "  /toolflow list | status   Inspect tools, skills, MCP servers, and active combo",
+  "  /toolflow reset           Restore pre-toolflow active tools and clear current plan",
+  "  /toolflow help (?)        Show this guide (or ask the agent: 'turn off toolflow')",
 ].join("\n");
 
 function applyToggle(
@@ -96,16 +101,84 @@ function launchComboRecipe(
   }
 }
 
-export function getToolFlowCompletions(argumentPrefix: string): AutocompleteItem[] | null {
+export function getToolFlowCompletions(
+  argumentPrefix: string,
+  dormantToolNames: readonly string[] = []
+): AutocompleteItem[] | null {
   const trimmed = argumentPrefix.trimStart();
-  if (trimmed.includes(" ")) return null;
-  const lower = trimmed.toLowerCase();
-  const items = SUBCOMMANDS.filter((c) => !lower || c.name.startsWith(lower)).map((c) => ({
-    value: c.name,
-    label: c.name,
-    description: c.description,
-  }));
-  return items.length > 0 ? items : null;
+  const trailingSpace = /\s$/.test(trimmed);
+  const parts = trimmed.trim().split(/\s+/).filter(Boolean);
+
+  if (parts.length === 0 || (parts.length === 1 && !trailingSpace)) {
+    const lower = (parts[0] || "").toLowerCase();
+    const items = SUBCOMMANDS.filter((c) => !lower || c.name.startsWith(lower)).map((c) => ({
+      value: c.name,
+      label: c.name,
+      description: c.description,
+    }));
+    return items.length > 0 ? items : null;
+  }
+
+  if (parts[0]?.toLowerCase() === "activate" && dormantToolNames.length > 0) {
+    const q = (trailingSpace ? "" : parts[parts.length - 1] || "").toLowerCase();
+    const head = trailingSpace ? parts : parts.slice(0, -1);
+    const matches = dormantToolNames
+      .filter((name) => !q || name.toLowerCase().includes(q))
+      .map((name) => ({
+        value: [...head, name].join(" "),
+        label: name,
+        description: "dormant tool",
+      }));
+    return matches.length > 0 ? matches : null;
+  }
+
+  return null;
+}
+
+export interface AutocompleteProviderLike {
+  triggerCharacters?: string[];
+  getSuggestions(
+    lines: string[],
+    cursorLine: number,
+    cursorCol: number,
+    options: { signal: AbortSignal; force?: boolean }
+  ): Promise<{ items: AutocompleteItem[]; prefix: string } | null> | { items: AutocompleteItem[]; prefix: string } | null;
+  applyCompletion(
+    lines: string[],
+    cursorLine: number,
+    cursorCol: number,
+    item: AutocompleteItem,
+    prefix: string
+  ): { lines: string[]; cursorLine: number; cursorCol: number };
+  shouldTriggerFileCompletion?(lines: string[], cursorLine: number, cursorCol: number): boolean;
+}
+
+export function createToolFlowAutocompleteProvider(
+  pi: ExtensionAPI,
+  getCwd: () => string,
+  current: AutocompleteProviderLike
+): AutocompleteProviderLike {
+  return {
+    ...(current.triggerCharacters ? { triggerCharacters: current.triggerCharacters } : {}),
+    async getSuggestions(lines, cursorLine, cursorCol, options) {
+      if (cursorLine === 0 && options.force) {
+        const commandText = (lines[cursorLine] ?? "").slice(0, cursorCol).trimStart();
+        if (commandText.startsWith("/toolflow ")) {
+          const argPrefix = commandText.slice("/toolflow ".length);
+          const dormant = collectCapabilityInventory(pi, getCwd()).dormantTools.map((d) => d.name);
+          const items = getToolFlowCompletions(argPrefix, dormant);
+          if (items && items.length > 0) return { items, prefix: argPrefix };
+        }
+      }
+      return current.getSuggestions(lines, cursorLine, cursorCol, options);
+    },
+    applyCompletion(lines, cursorLine, cursorCol, item, prefix) {
+      return current.applyCompletion(lines, cursorLine, cursorCol, item, prefix);
+    },
+    ...(current.shouldTriggerFileCompletion
+      ? { shouldTriggerFileCompletion: (lines, cursorLine, cursorCol) => current.shouldTriggerFileCompletion!(lines, cursorLine, cursorCol) }
+      : {}),
+  };
 }
 
 export function registerToolFlowCommand(
@@ -117,15 +190,18 @@ export function registerToolFlowCommand(
   if (typeof pi.registerCommand !== "function") return;
 
   pi.registerCommand("toolflow", {
-    description: "Organize and compose installed skills, plugins, and MCP tools",
-    getArgumentCompletions: getToolFlowCompletions,
+    description: "ToolFlow strict synergy gate & workbench (/toolflow for UI, /toolflow help for guide)",
+    getArgumentCompletions: (prefix: string) => {
+      const dormant = collectCapabilityInventory(pi, getCwd()).dormantTools.map((d) => d.name);
+      return getToolFlowCompletions(prefix, dormant);
+    },
     handler: async (args: string, ctx: ExtensionCommandContext) => {
       const cwd = ctx.cwd || getCwd();
       setCwd(cwd);
       const trimmed = (args || "").trim();
       const lower = trimmed.toLowerCase();
 
-      if (lower === "help" || lower === "--help" || lower === "-h") {
+      if (lower === "help" || lower === "--help" || lower === "-h" || lower === "?" || lower === "guide") {
         ctx.ui?.notify?.(TOOLFLOW_HELP_TEXT, "info");
         return;
       }
@@ -182,6 +258,7 @@ export function registerToolFlowCommand(
             `Capabilities: ${extraCount} non-baseline (${inventory.dormantTools.length} dormant) | MCP servers: ${inventory.mcpServers.length}`,
             `Active combo: ${planSummary}`,
             `Blocked premature mutations this session: ${state.blockedAttempts}`,
+            "Tip: run /toolflow for workbench, /toolflow off to disable, or ask the agent directly.",
           ].join("\n"),
           "info"
         );
@@ -189,16 +266,22 @@ export function registerToolFlowCommand(
       }
 
       if (lower === "activate" || lower.startsWith("activate ")) {
-        const targets = trimmed.slice("activate".length).trim().split(/\s+/).filter(Boolean);
+        let targets = trimmed.slice("activate".length).trim().split(/\s+/).filter(Boolean);
         if (targets.length === 0) {
           const dormantNames = inventory.dormantTools.map((d) => d.name);
-          ctx.ui?.notify?.(
-            dormantNames.length > 0
-              ? `Dormant tools available: ${dormantNames.join(", ")}. Run /toolflow activate <name>.`
-              : "No dormant tools are currently registered.",
-            "info"
-          );
-          return;
+          if (dormantNames.length === 0) {
+            ctx.ui?.notify?.("No dormant tools are currently registered.", "info");
+            return;
+          }
+          if (ctx.hasUI && typeof ctx.ui?.select === "function") {
+            const labels = inventory.dormantTools.map((d) => `${d.name} — ${d.description}`);
+            const picked = await ctx.ui.select("ToolFlow: activate dormant tool", labels);
+            if (!picked) return;
+            targets = [picked.split(/\s+—\s+/)[0].trim()];
+          } else {
+            ctx.ui?.notify?.(`Dormant tools available: ${dormantNames.join(", ")}. Run /toolflow activate <name>.`, "info");
+            return;
+          }
         }
         const activated = activateRequestedTools(asToolHost(pi), state, targets, inventory);
         const refreshed = collectCapabilityInventory(pi, cwd);
@@ -213,6 +296,26 @@ export function registerToolFlowCommand(
       }
 
       let goalToCompose = trimmed;
+      const composeMatch = trimmed.match(/^(?:compose|plan|run)\b\s*(.*)$/i);
+      if (composeMatch) {
+        goalToCompose = composeMatch[1].trim();
+        if (!goalToCompose) {
+          if (ctx.hasUI && typeof ctx.ui?.input === "function") {
+            goalToCompose = ((await ctx.ui.input("ToolFlow: describe task goal", "e.g., review UI and update docs")) || "").trim();
+          }
+          if (!goalToCompose) {
+            ctx.ui?.notify?.("Usage: /toolflow compose <task> (or run /toolflow for the workbench).", "warning");
+            return;
+          }
+        }
+      } else if (trimmed && !/\s/.test(trimmed) && /^[\x20-\x7e]+$/.test(trimmed)) {
+        ctx.ui?.notify?.(
+          `Unknown subcommand "${trimmed}". Run /toolflow help, or /toolflow compose <task> to plan a workflow.`,
+          "warning"
+        );
+        return;
+      }
+
       if (!goalToCompose) {
         const boardResult = await openToolFlowWorkbench(ctx, inventory, state, {
           onToggleGate: () => {

@@ -5,7 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import toolflowExtension from "../src/extension.js";
-import { getToolFlowCompletions } from "../src/commands.js";
+import { createToolFlowAutocompleteProvider, getToolFlowCompletions } from "../src/commands.js";
 import { openToolFlowWorkbench } from "../src/ui.js";
 import { createInitialSessionState } from "../src/gate.js";
 import { collectCapabilityInventory } from "../src/inventory.js";
@@ -34,9 +34,11 @@ describe("commands, UI workbench, and width", () => {
 
     try {
       const all = getToolFlowCompletions("");
-      assert.ok(all && all.some((c) => c.value === "off") && all.some((c) => c.value === "activate"));
+      assert.ok(all && all.some((c) => c.value === "off") && all.some((c) => c.value === "activate") && all.some((c) => c.value === "compose"));
       const partial = getToolFlowCompletions("ac");
       assert.deepEqual(partial?.map((c) => c.value), ["activate"]);
+      const dormant = getToolFlowCompletions("activate ", ["mcp__browser__open"]);
+      assert.deepEqual(dormant?.map((c) => c.value), ["activate mcp__browser__open"]);
       assert.equal(getToolFlowCompletions("build a feature"), null);
 
       const handlers = new Map<string, any>();
@@ -86,6 +88,26 @@ describe("commands, UI workbench, and width", () => {
       await cmd.handler("status", ctx);
       assert.equal(notices.length, 3);
       assert.ok(notices[1].includes("mcp__browser__open"));
+
+      // Unknown short single token warns without launching an accidental LLM compose
+      await cmd.handler("foobar", ctx);
+      assert.equal(sentMessages.length, 0);
+      assert.ok(notices.at(-1)?.includes("Unknown subcommand"));
+
+      // Tab completion via createToolFlowAutocompleteProvider handles dormant names on force=true
+      let delegated = 0;
+      const wrapped = createToolFlowAutocompleteProvider(pi, () => repo, {
+        getSuggestions() {
+          delegated++;
+          return null;
+        },
+        applyCompletion(lines, cursorLine, cursorCol) {
+          return { lines, cursorLine, cursorCol };
+        },
+      });
+      const forced = await wrapped.getSuggestions(["/toolflow activate "], 0, 19, { signal: new AbortController().signal, force: true });
+      assert.equal(delegated, 0);
+      assert.deepEqual(forced?.items.map((i) => i.value), ["activate mcp__browser__open"]);
 
       // /toolflow <goal> activates dormant tools and dispatches without locking itself out
       await cmd.handler("Build visual demo and verify layout", ctx);
@@ -151,6 +173,13 @@ describe("commands, UI workbench, and width", () => {
           }
 
           comp.handleInput("g");
+          comp.handleInput("?");
+          const helpLines = comp.render(48);
+          assert.ok(helpLines.some((l: string) => l.includes("How ToolFlow works")));
+          for (const line of helpLines) {
+            assert.ok(displayWidth(line) <= 48);
+          }
+          comp.handleInput("?");
           comp.handleInput("6");
           comp.handleInput("a");
           comp.handleInput("c");

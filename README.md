@@ -39,12 +39,14 @@ pi install npm:toolflow
 
 | Command | Behavior |
 | :--- | :--- |
-| `/toolflow` | Open interactive capability workbench |
-| `/toolflow <task>` | Compose and run a tool+skill combo recipe |
+| `/toolflow` | Open interactive capability workbench (press `?` inside for guide) |
+| `/toolflow compose <task>` | Compose and run a tool+skill combo recipe |
 | `/toolflow on \| off` | Enable (default) or disable strict gating cleanly |
-| `/toolflow list` | Print installed tools, skills, MCP servers, and dormant tools |
-| `/toolflow activate <name>` | Activate dormant/deferred tools manually |
-| `/toolflow status \| reset` | Inspect state or restore pre-toolflow active tools |
+| `/toolflow activate [name]` | Interactive picker (or name) for dormant/deferred tools |
+| `/toolflow list \| status` | Print inventory or gate status (`/toolflow help` for full guide) |
+| `/toolflow reset` | Clear active combo plan and restore pre-toolflow active tools |
+
+You can also ask the agent in plain chat (`"show toolflow status"`, `"turn off toolflow"`, `"activate browser tools"`) — the `toolflow` tool supports `status`, `on`, `off`, `survey`, `plan`, and `activate`.
 
 Preference overrides (`enabled: false`) live in `~/.pi/agent/toolflow.json` (respecting `PI_CODING_AGENT_DIR` and isolated under `NODE_TEST_CONTEXT`) and are removed automatically when set back `on`. If `pi-anchor` is installed, active anchors for the current repository are surfaced alongside inventory suggestions.
 

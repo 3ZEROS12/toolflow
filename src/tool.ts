@@ -3,6 +3,7 @@ import { Type } from "@sinclair/typebox";
 import { activateRequestedTools, asToolHost, syncToolFlowStatusBar } from "./gate.js";
 import { cleanCapabilityName, collectCapabilityInventory, readSkillExcerpt } from "./inventory.js";
 import { selectSynergyCandidates } from "./matcher.js";
+import { getToolFlowConfigPath, saveToolFlowEnabled } from "./storage.js";
 import type { CapabilityEntry, CapabilityRole, ComboStep, ToolFlowSessionState } from "./types.js";
 
 const ComboStepSchema = Type.Object({
@@ -27,6 +28,9 @@ export const ToolFlowParams = Type.Object({
     Type.Literal("survey"),
     Type.Literal("plan"),
     Type.Literal("activate"),
+    Type.Literal("status"),
+    Type.Literal("off"),
+    Type.Literal("on"),
   ]),
   goal: Type.Optional(Type.String({ description: "Task goal when surveying or planning." })),
   role: Type.Optional(
@@ -86,18 +90,66 @@ export function registerToolFlowTool(
     name: "toolflow",
     label: "ToolFlow Composer",
     description:
-      "Survey all installed skills, extension tools, MCP servers, and dormant tools; activate deferred tools; and commit a synergistic multi-tool workflow before mutating files.",
+      "Survey all installed skills, extension tools, MCP servers, and dormant tools; activate deferred tools; inspect or toggle strict gate mode (status/on/off); and commit a synergistic multi-tool workflow before mutating files.",
     promptSnippet:
-      "Survey installed skills/MCP/extension tools, activate dormant tools, and commit a tool-combination plan before editing or running shell commands.",
+      "Survey installed skills/MCP/extension tools, toggle ToolFlow strict mode, activate dormant tools, and commit a tool-combination plan before editing or running shell commands.",
     promptGuidelines: [
       "On a new substantive task, call toolflow (action='plan') before calling edit, write, bash, or powershell.",
       "Prefer combining 2+ complementary tools or skills across Scout -> Craft -> Execute -> Verify rather than brute-forcing with a single tool.",
+      "When the user asks how ToolFlow works, what tools are loaded, or wants to turn ToolFlow on or off, call toolflow with action 'status', 'off', or 'on'.",
     ],
     parameters: ToolFlowParams,
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const cwd = ctx?.cwd || getCwd();
       const host = asToolHost(pi);
       const inventory = collectCapabilityInventory(pi, cwd);
+
+      if (params.action === "status") {
+        const extraCount = inventory.entries.filter((e) => !e.isBaseline).length;
+        const planSummary = state.currentPlan
+          ? `${state.currentPlan.goal} (${state.currentPlan.combo.map((c) => c.capability).join(" -> ")})`
+          : "(none in this run)";
+        return {
+          content: [
+            {
+              type: "text",
+              text: [
+                `ToolFlow Status: ${state.enabled ? "ON (strict gate)" : "OFF"}`,
+                `Config path: ${getToolFlowConfigPath()}`,
+                `Capabilities: ${extraCount} non-baseline (${inventory.dormantTools.length} dormant) | MCP servers: ${inventory.mcpServers.length}`,
+                `Active combo: ${planSummary}`,
+                `Blocked premature mutations this session: ${state.blockedAttempts}`,
+              ].join("\n"),
+            },
+          ],
+          details: {
+            enabled: state.enabled,
+            dormantCount: inventory.dormantTools.length,
+            blockedAttempts: state.blockedAttempts,
+          },
+        };
+      }
+
+      if (params.action === "off" || params.action === "on") {
+        const nextEnabled = params.action === "on";
+        state.enabled = nextEnabled;
+        saveToolFlowEnabled(nextEnabled);
+        if (!nextEnabled) {
+          state.requiresPlan = false;
+          state.plannedThisRun = false;
+          state.currentPlan = null;
+        }
+        syncToolFlowStatusBar(ctx, state, nextEnabled ? inventory : undefined);
+        return {
+          content: [
+            {
+              type: "text",
+              text: `ToolFlow strict gate turned ${nextEnabled ? "ON" : "OFF"} (saved to ${getToolFlowConfigPath()}).`,
+            },
+          ],
+          details: { enabled: nextEnabled },
+        };
+      }
 
       if (params.action === "survey") {
         const roleFilter = params.role && params.role !== "all" ? params.role : undefined;

@@ -230,6 +230,17 @@ describe("strict gate & toolflow tool", () => {
       assert.equal(refineRes, undefined);
       assert.equal(await emit(h, "tool_call", { type: "tool_call", toolName: "edit", input: {} }), undefined);
 
+      // Agent can inspect status and toggle strict gate via toolflow tool
+      const statusOut = await tfTool.execute("s1", { action: "status" }, undefined, undefined, h.ctx);
+      assert.ok(statusOut.content[0].text.includes("ON (strict gate)"));
+      const offOut = await tfTool.execute("s2", { action: "off" }, undefined, undefined, h.ctx);
+      assert.ok(offOut.content[0].text.includes("OFF"));
+      assert.equal(h.statuses.at(-1), undefined);
+      assert.equal(await emit(h, "tool_call", { type: "tool_call", toolName: "edit", input: {} }), undefined);
+      const onOut = await tfTool.execute("s3", { action: "on" }, undefined, undefined, h.ctx);
+      assert.ok(onOut.content[0].text.includes("ON"));
+      assert.ok(String(h.statuses.at(-1)).includes("strict"));
+
       // New substantive task resets strict gate for a fresh survey
       await emit(h, "before_agent_start", {
         type: "before_agent_start",

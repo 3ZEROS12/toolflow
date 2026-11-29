@@ -39,12 +39,14 @@ pi install npm:toolflow
 
 | 命令 | 说明 |
 | :--- | :--- |
-| `/toolflow` | 打开交互式能力工作台（查看分工与激活沉睡工具） |
-| `/toolflow <task>` | 基于当前已装装备生成并启动多工具组合方案 |
+| `/toolflow` | 打开交互式能力工作台（按 `?` 查看用法说明） |
+| `/toolflow compose <task>` | 基于当前已装装备生成并启动多工具组合方案 |
 | `/toolflow on \| off` | 开启（默认）或关闭严格搭配门禁 |
-| `/toolflow list` | 按角色列出已发现的工具、Skills 与 MCP |
-| `/toolflow activate <name>` | 手动激活指定的 `deferred` / `codemode` 工具 |
-| `/toolflow status \| reset` | 查看当前门禁与组合链，或重置并恢复初始工具集 |
+| `/toolflow activate [name]` | 交互选择（或按名）唤醒沉睡的 `deferred` / `codemode` 工具 |
+| `/toolflow list \| status` | 查看已发现的工具/Skills 或门禁状态（`/toolflow help` 查看指南） |
+| `/toolflow reset` | 清除当前组合计划并恢复初始活跃工具集 |
+
+你也可以直接在对话里让 agent 控制（例如“查看 toolflow 状态”、“关闭 toolflow”、“激活浏览器工具”），内置 `toolflow` 工具已支持 `status` / `on` / `off` / `activate`。
 
 关闭开关时配置保存在 `~/.pi/agent/toolflow.json`（遵守 `PI_CODING_AGENT_DIR` 与测试隔离），重新开启会自动清理该文件；若工作区启用了 `pi-anchor`，活动便签也会一并呈现在盘点摘要中。
 

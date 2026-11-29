@@ -1,5 +1,9 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { registerToolFlowCommand } from "./commands.js";
+import {
+  createToolFlowAutocompleteProvider,
+  registerToolFlowCommand,
+  type AutocompleteProviderLike,
+} from "./commands.js";
 import { buildPreFlightSynergyMessage } from "./composer.js";
 import {
   captureInitialToolSnapshot,
@@ -40,6 +44,7 @@ export default function toolflowExtension(pi: ExtensionAPI): void {
   let activeCwd = "";
   let lastInventory: CapabilityInventory | undefined;
   let lastPrompt = "";
+  let autocompleteRegistered = false;
   const state: ToolFlowSessionState = createInitialSessionState(true);
 
   const getCwd = () => activeCwd || process.cwd();
@@ -75,6 +80,12 @@ export default function toolflowExtension(pi: ExtensionAPI): void {
 
     captureInitialToolSnapshot(asToolHost(pi), state);
     refreshInventoryAndBadge(ctx, cwd);
+    if (!autocompleteRegistered && ctx?.hasUI && typeof ctx.ui?.addAutocompleteProvider === "function") {
+      autocompleteRegistered = true;
+      ctx.ui.addAutocompleteProvider((current) =>
+        createToolFlowAutocompleteProvider(pi, getCwd, current as AutocompleteProviderLike) as never
+      );
+    }
   });
 
   pi.on("mcp_servers_change", async (_event, ctx) => {

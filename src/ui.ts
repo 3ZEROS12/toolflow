@@ -84,6 +84,7 @@ export async function openToolFlowWorkbench(
       let tabIndex = 0;
       let cursor = 0;
       let notice = "";
+      let showHelp = false;
       let composing = false;
       let goalDraft = "";
 
@@ -126,7 +127,22 @@ export async function openToolFlowWorkbench(
             return idx === tabIndex ? theme.fg("accent", `[${label}]`) : theme.fg("muted", ` ${label} `);
           }).join(" ");
           out.push(clampColumns(tabBar, cols));
+          out.push(
+            clampColumns(
+              theme.fg("dim", "Auto-active on tasks (read free; edits wait for plan) · ? help"),
+              cols
+            )
+          );
           out.push(theme.fg("dim", "-".repeat(Math.min(cols, 76))));
+
+          if (showHelp) {
+            out.push(clampColumns(theme.fg("accent", "How ToolFlow works (press ? to close):"), cols));
+            out.push(clampColumns("  1. Strict gate runs automatically when you chat with the agent.", cols));
+            out.push(clampColumns("  2. Read tools stay free; edits pause until agent plans a combo.", cols));
+            out.push(clampColumns("  3. Press g to turn gate on/off, a to wake dormant tool, c to compose.", cols));
+            out.push(clampColumns("  4. In chat you can tell agent: 'turn off toolflow' or 'toolflow status'.", cols));
+            return out;
+          }
 
           if (composing) {
             out.push(clampColumns(theme.fg("accent", "Compose combo for task (Enter to launch, Esc to cancel):"), cols));
@@ -214,6 +230,11 @@ export async function openToolFlowWorkbench(
 
           if (matchesKey(data, Key.escape) || data === "q") {
             done({ action: "close" });
+            return;
+          }
+          if (data === "?") {
+            showHelp = !showHelp;
+            tui.requestRender();
             return;
           }
           if (matchesKey(data, Key.up) || data === "k") {

@@ -5,7 +5,7 @@
 - **Flat module layout (`src/`)**:
   - `types.ts`, `storage.ts`, `width.ts` — domain contracts, isolated config (`toolflow.json`), read-only `~/.anchor/state.json` hints, and UAX #11 display clamping
   - `inventory.ts`, `matcher.ts`, `composer.ts` — live Pi 1.7 SDK discovery (`getAllTools`, `getActiveTools`, `getCommands`, `getMcpServers`), role classification (`scout`/`craft`/`execute`/`verify`), cross-role synergy selection, and fast/offline combo recipe composition
-  - `gate.ts`, `tool.ts`, `ui.ts`, `commands.ts`, `extension.ts`, `index.ts` — strict default mutation gate, `toolflow` (`survey`/`plan`/`activate`) tool, `ctx.ui.custom()` workbench, `/toolflow` CLI, and Pi lifecycle wiring
+  - `gate.ts`, `tool.ts`, `ui.ts`, `commands.ts`, `extension.ts`, `index.ts` — strict default mutation gate, `toolflow` (`survey`/`plan`/`activate`/`status`/`on`/`off`) tool, `ctx.ui.custom()` workbench with `?` guide, `/toolflow` CLI with dormant completions + `addAutocompleteProvider` Tab fix, and Pi lifecycle wiring
 - **Runtime storage**: `~/.pi/agent/toolflow.json` (written only when disabled; removed when `on`/default; isolated outside host home when `NODE_TEST_CONTEXT` is set). Read-only optional `ANCHOR_DIR/state.json` lookup.
 
 ## 2. Package Invariants
