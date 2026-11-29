@@ -1,110 +1,60 @@
-# ToolFlow ⌬
+<p align="center">
+  <img src="assets/hero-en.svg" alt="ToolFlow banner" width="100%" />
+</p>
 
-面向 Pi Coding Agent 的动态工具沙箱与上下文脱水器。
-
-告别工具过载与上下文膨胀：工作区隔离的日志脱水、重复读取拦截、敏感文件写入护栏，以及分阶段蓝图工作台。
-
-[![npm version](https://img.shields.io/npm/v/toolflow?color=blue)](https://www.npmjs.com/package/toolflow)
-[![npm downloads](https://img.shields.io/npm/dm/toolflow?color=22c55e&label=downloads)](https://www.npmjs.com/package/toolflow)
-[![GitHub stars](https://img.shields.io/github/stars/3ZEROS12/toolflow?color=yellow)](https://github.com/3ZEROS12/toolflow)
-[![Tests: 61 Pass](https://img.shields.io/badge/Tests-61%20Pass%20(100%25)-brightgreen)](tests/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-
-[English](./README.md) | **简体中文** | [日本語](./README_ja.md)
+<h1 align="center">toolflow</h1>
 
 <p align="center">
-  <img src="assets/hero-en.svg" alt="ToolFlow Context Dehydrator &amp; Tool Sandboxing" width="820">
+  <strong>面向 Pi 的 Skill 与插件工具协同编排器</strong>
 </p>
+
+<p align="center">
+  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-7fbbb3?style=flat-square" alt="License: MIT" /></a>
+  <img src="https://img.shields.io/badge/Tests-13%20Pass-a7c080?style=flat-square" alt="Tests: 13 Pass" />
+  <img src="https://img.shields.io/badge/Pi_SDK-1.7%2B-d3c6aa?style=flat-square" alt="Pi SDK 1.7+" />
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> | 简体中文
+</p>
+
+---
+
+## 解决什么问题
+
+当你在 [Pi](https://github.com/earendil-works/pi) 里装了很多 Skills、扩展插件和 MCP 服务时，模型常常习惯只顺手抓一个 `bash`、`read` 或单一 Skill 直接撸完，导致大半装备处于闲置或折叠状态；用户自己也很难记住每件工具该怎么配对。`toolflow` 直接向 Pi 1.7 运行时采集全部真实能力，在动手改代码前做一次轻量的跨工具搭配规划，帮你和模型把装好的插件组合用出更好的效果。
+
+## 核心机制
+
+- **实时能力盘点**：通过 `getAllTools`、`getCommands` 与 `getMcpServers` 动态采集已启用工具、沉睡（`deferred` / `codemode`）工具与 `SKILL.md`，按 **侦察（Scout）/ 专项（Craft）/ 执行（Execute）/ 验收（Verify）** 分类。
+- **跨角色雷达提示**：新任务到来时通过 `before_agent_start` 的独立 `message` 浮现互补能力提示，不改写 `systemPrompt`，完整保留 Prompt Cache；普通寒暄与短追问自动放行。
+- **默认严格护航，支持随时关闭**：只读探查（`read`、`grep`、`find`、`ls` 及 `readOnlyHint` 只读工具）随时可用；首次修改文件或执行 Shell 前，需先调用 `toolflow`（`action: "plan"`）选定并说明工具组合（方案里提到的沉睡工具会自动激活）。可随时用 `/toolflow off` 关闭。
+- **交互工作台与组合配方**：直接输入 `/toolflow` 浏览并管理手头装备，或输入 `/toolflow <想法>` 现场生成并启动多工具串联方案。
+
+## 安装与常用命令
 
 ```bash
 pi install npm:toolflow
 ```
 
----
-
-## 功能构成
-
-同一扩展内包含两套引擎：
-
-| 引擎 | 生效时机 | 作用 |
-| :--- | :--- | :--- |
-| **优化器** | 始终生效 | 归档冗长输出、拦截未变更的重复读取、压缩历史消息、拦截危险写入 |
-| **规划器** | `/toolflow <task>` 触发 | 任务诊断、分阶段 DAG 蓝图合成、按阶段挂载工具、产物校验后推进 |
-
-`src/optimizer/` 不依赖 `src/planner/`；规划器只通过公开函数调用优化器能力。
-
----
-
-## 工程要点
-
-- **工作区隔离状态**：缓存、账本与蓝图状态全部按解析后的工作区根目录隔离。同一 Pi 会话内切换项目，不会串台阶段状态、读缓存或节省计数。
-- **零冷启动副作用**：导入扩展不读写磁盘；只有钩子或命令真正写入时才创建 `.pi/`。
-- **日志脱水**：超过 40 行或 4 KB 的输出归档到 `.pi/toolflow/runs/<stage>/`，上下文只保留语义错误峰值（TS、Python、Rust、Go、JVM 堆栈）、首尾片段与磁盘路径。
-- **死循环拦截**：同一失败命令连续出现两次即明确提示，避免继续空耗对话轮次。
-- **读缓存门禁**：仅当文件 ≥30 行、哈希未变、未被编辑、非 `offset`/`limit` 定向切片，且自上轮读取后无 shell 变更时，才拦截重复的完整读取；命中时返回符号大纲便于定向补读。
-- **写入护栏**：拦截工作区外写入、敏感文件（`.env*`、`.git*`、各类锁文件）、危险 shell 模式（`rm -rf /`、`git reset --hard`、`rmdir /s` 等），以及活动阶段内超出目标范围的改动（可显式确认升级）。护栏默认拒绝：写类工具若参数里找不到可识别路径直接拦截，shell 重定向目标即使没写空格（`echo x >.env`）同样拦下。
-- **阶段校验**：每阶段声明期望产物与校验命令；产物缺失或命令失败会触发修复提示，连续三次失败进入熔断暂停。产物只有在全部校验命令通过后才写入账本，失败阶段不会被记作已验证。
-- **底栏徽标**：`[2/3] Implementing · ~1.4k saved · 2 guarded` —— 阶段标题按码点裁剪，去掉产品名（Pi 已自带 key 前缀），零值计数自动隐藏，`pi-tui-status-beautifier` 可直接解析。
-- **上下文回收有回执**：折叠旧工具块时每次仅提示一次 `Stage history compacted (~N tokens released)` 并刷新徽标。归档到 `.pi/toolflow/runs/` 的阶段日志按 0 Token 记账——原文是复制而非移出上下文，只有折叠才算真实回收。
-
----
-
-## 命令
-
 | 命令 | 说明 |
 | :--- | :--- |
-| `/toolflow` | 打开提示词工作台与蓝图导航器 |
-| `/toolflow <task>` | 诊断任务、选择方案并执行分阶段蓝图 |
-| `/toolflow fast <task>` | 强制单阶段执行 |
-| `/toolflow status` | 查看当前蓝图或能力索引 |
-| `/toolflow dashboard` | 完整仪表盘：阶段流水线 + 节省账本 |
-| `/toolflow stats` | 查看 Token 节省账本 |
-| `/toolflow rollback [n]` | 回滚到第 n 阶段（默认当前阶段）；二进制产物按字节还原，已暂存（staged）的改动不会被清空 |
-| `/toolflow export` | 导出当前蓝图到 `TOOLFLOW_BLUEPRINT.md` |
-| `/toolflow reset` | 清理活动状态、读缓存、脱水指针与节省账本 |
+| `/toolflow` | 打开交互式能力工作台（查看分工与激活沉睡工具） |
+| `/toolflow <task>` | 基于当前已装装备生成并启动多工具组合方案 |
+| `/toolflow on \| off` | 开启（默认）或关闭严格搭配门禁 |
+| `/toolflow list` | 按角色列出已发现的工具、Skills 与 MCP |
+| `/toolflow activate <name>` | 手动激活指定的 `deferred` / `codemode` 工具 |
+| `/toolflow status \| reset` | 查看当前门禁与组合链，或重置并恢复初始工具集 |
 
-工具：`toolflow_inspect` 可按 `tail`、`head`、`grep`、`range` 模式查看归档日志，不污染主上下文。
+关闭开关时配置保存在 `~/.pi/agent/toolflow.json`（遵守 `PI_CODING_AGENT_DIR` 与测试隔离），重新开启会自动清理该文件；若工作区启用了 `pi-anchor`，活动便签也会一并呈现在盘点摘要中。
 
----
+## 本地开发与校验
 
-## 模块结构
-
-```text
-src/
-├── core/        类型、原子文件读写、JSON 提取、工作区状态、文案字典、脚本辅助
-├── optimizer/   写入护栏、读缓存、日志脱水、上下文压缩、节省账本
-├── planner/     生态索引、深度生态、DAG 分波、任务路由、蓝图合成、校验器、提示词、记忆
-├── ui/          终端卡片与自定义导航组件
-└── extension/   命令注册、生命周期钩子、日志查看工具
-```
-
----
-
-## 质量保障
+依赖 `@earendil-works/pi-coding-agent` 与 `@earendil-works/pi-tui`（`>= 1.7.0`）：
 
 ```bash
-npm run typecheck   # 严格 tsc，零错误
-npm test            # node:test 套件 —— 35 项（core、optimizer、planner、UI、英文门禁、e2e）
-npm run build       # tsup 产出 ESM + CJS + DTS 到 dist/
+npm install
+npm run check
 ```
 
-英文门禁会断言 `src/**` 中不含任何汉字（包括注释与正则字面量）。
-
----
-
-## 生态：Pi 终端套件
-
-四个扩展各占独立终端槽位（`aboveEditor`、`belowEditor`、`status-only` 页脚、运行时工具钩子），可同时启用且零控件重叠：
-
-| 包 | 终端槽位与机制 | 安装 |
-| :--- | :--- | :--- |
-| **[`pi-lingual`](https://github.com/3ZEROS12/pi-lingual)** | `二 ⇄ two` `aboveEditor` HUD（≤9 行，UAX #11 树形布局）与提示词英文化转换 | `pi install npm:pi-lingual` |
-| **[`toolflow`](https://github.com/3ZEROS12/toolflow)** *(当前)* | `⌬` 运行时工具钩子 —— 阶段化挂载、>40 行日志脱水、读缓存 | `pi install npm:toolflow` |
-| **[`pi-tui-status-beautifier`](https://github.com/3ZEROS12/pi-tui-status-beautifier)** | `status-only` 页脚钩子 —— 6 套徽标预设，`<80` 列空闲折叠 | `pi install npm:pi-tui-status-beautifier` |
-| **[`pi-anchor`](https://github.com/3ZEROS12/anchor)** | `⌖` `belowEditor` 单行便签条、0ms `pin:` 拦截、会话跳转 | `pi install npm:pi-anchor` |
-
----
-
-## 许可证
-
-MIT © [Jason](https://github.com/3ZEROS12)
+基于 [MIT License](LICENSE) 开源。

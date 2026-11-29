@@ -1,7 +1,7 @@
 {
   "name": "toolflow",
   "version": "5.1.1",
-  "description": "Pi context optimizer & staged blueprint workbench — workspace-isolated log dehydration, duplicate read cache, protected-file guard, and stage-gated capability mounting.",
+  "description": "Skill and tool synergy orchestrator for Pi — live capability inventory, strict combo planning gate, dormant tool activation, and interactive workbench.",
   "type": "module",
   "main": "dist/index.js",
   "module": "dist/index.js",
@@ -18,7 +18,6 @@
     "src",
     "assets",
     "README.md",
-    "README_ja.md",
     "README_zh.md",
     "LICENSE"
   ],
@@ -31,20 +30,21 @@
   "scripts": {
     "build": "tsup src/index.ts --format esm,cjs --dts --clean --external @earendil-works/pi-tui --external @earendil-works/pi-coding-agent --external @sinclair/typebox",
     "typecheck": "tsc --noEmit",
+    "pretest": "npm run build",
     "test": "npx tsx --test --test-concurrency=1 tests/*.test.ts",
     "check": "npm run typecheck && npm test",
     "prepack": "npm run build"
   },
   "keywords": [
     "pi",
+    "pi-package",
     "pi-coding-agent",
-    "extension",
-    "context",
-    "token-optimization",
-    "dehydration",
-    "guardrails",
-    "blueprint",
-    "stage-gate",
+    "pi-extension",
+    "skills",
+    "tools",
+    "mcp",
+    "orchestration",
+    "workflow",
     "agent"
   ],
   "repository": {
@@ -53,16 +53,18 @@
   },
   "author": "Jason",
   "license": "MIT",
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "@sinclair/typebox": "*"
+  },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": ">=0.80.0",
-    "@earendil-works/pi-tui": ">=0.80.0",
+    "@earendil-works/pi-coding-agent": "^1.7.0",
+    "@earendil-works/pi-tui": "^1.7.0",
     "@sinclair/typebox": "^0.34.52",
     "@types/node": "^20.17.0",
     "tsup": "^8.5.1",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0"
-  },
-  "peerDependencies": {
-    "@sinclair/typebox": "*"
   }
 }
