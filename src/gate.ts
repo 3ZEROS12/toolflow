@@ -9,9 +9,10 @@ export interface ToolHostControls {
   setActiveTools?: (toolNames: string[]) => void;
 }
 
-export function createInitialSessionState(enabled: boolean): ToolFlowSessionState {
+export function createInitialSessionState(enabled: boolean, strict = false): ToolFlowSessionState {
   return {
     enabled,
+    strict,
     runId: 0,
     requiresPlan: false,
     plannedThisRun: false,
@@ -98,7 +99,7 @@ export function evaluateStrictToolGate(
   inventory: CapabilityInventory,
   activePrompt?: string
 ): { blocked: false } | { blocked: true; reason: string } {
-  if (!state.enabled || !state.requiresPlan || state.plannedThisRun) {
+  if (!state.enabled || !state.strict || !state.requiresPlan || state.plannedThisRun) {
     return { blocked: false };
   }
 
@@ -140,11 +141,14 @@ export function formatToolFlowStatusBadge(
   }
 
   const extraCount = inventory ? inventory.entries.filter((e) => !e.isBaseline).length : 0;
-  if (state.requiresPlan && !state.plannedThisRun) {
-    return clampColumns(`\u232c strict · await plan (${extraCount} caps)`, 38);
+  if (state.strict) {
+    if (state.requiresPlan && !state.plannedThisRun) {
+      return clampColumns(`\u232c strict · await plan (${extraCount} caps)`, 38);
+    }
+    return clampColumns(`\u232c strict · ${extraCount} ready`, 34);
   }
 
-  return clampColumns(`\u232c strict · ${extraCount} ready`, 34);
+  return clampColumns(`\u232c radar · ${extraCount} ready`, 34);
 }
 
 export function syncToolFlowStatusBar(

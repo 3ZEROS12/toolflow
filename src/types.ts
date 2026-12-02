@@ -82,10 +82,12 @@ export interface ComboRecipe {
 
 export interface ToolFlowConfig {
   enabled: boolean;
+  strict?: boolean;
 }
 
 export interface ToolFlowSessionState {
   enabled: boolean;
+  strict: boolean;
   runId: number;
   requiresPlan: boolean;
   plannedThisRun: boolean;

@@ -70,30 +70,36 @@ function atomicWriteJson(targetPath: string, data: unknown): void {
 export function loadToolFlowConfig(): ToolFlowConfig {
   const filePath = getToolFlowConfigPath();
   if (!fs.existsSync(filePath)) {
-    return { enabled: true };
+    return { enabled: true, strict: false };
   }
   try {
     const parsed = JSON.parse(fs.readFileSync(filePath, "utf-8")) as Record<string, unknown>;
-    return {
-      enabled: parsed?.enabled === false ? false : true,
-    };
+    const enabled = parsed?.enabled === false ? false : true;
+    const strict = enabled && parsed?.strict === true;
+    return { enabled, strict };
   } catch {
-    return { enabled: true };
+    return { enabled: true, strict: false };
   }
 }
 
-export function saveToolFlowEnabled(enabled: boolean): void {
+export function saveToolFlowConfig(config: ToolFlowConfig): void {
   const filePath = getToolFlowConfigPath();
-  if (enabled) {
-    // Keep zero config clutter when strict default is restored.
+  const enabled = Boolean(config.enabled);
+  const strict = enabled && Boolean(config.strict);
+  if (enabled && !strict) {
+    // Keep zero config clutter when default advisory radar mode is restored.
     try {
       if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
     } catch {
-      atomicWriteJson(filePath, { enabled: true });
+      atomicWriteJson(filePath, { enabled: true, strict: false });
     }
     return;
   }
-  atomicWriteJson(filePath, { enabled: false });
+  atomicWriteJson(filePath, strict ? { enabled: true, strict: true } : { enabled: false });
+}
+
+export function saveToolFlowEnabled(enabled: boolean, strict = false): void {
+  saveToolFlowConfig({ enabled, strict });
 }
 
 interface RawAnchorEntry {

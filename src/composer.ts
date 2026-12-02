@@ -31,7 +31,8 @@ function formatEntryBullet(entry: CapabilityEntry): string {
 export function buildPreFlightSynergyMessage(
   prompt: string,
   inventory: CapabilityInventory,
-  candidates?: CapabilityEntry[]
+  candidates?: CapabilityEntry[],
+  strict = false
 ): string {
   const chosen = candidates ?? selectSynergyCandidates(prompt, inventory, 10);
   const lines: string[] = [
@@ -62,15 +63,26 @@ export function buildPreFlightSynergyMessage(
 
   const totalExtra = inventory.entries.filter((e) => !e.isBaseline).length;
   const dormantCount = inventory.dormantTools.length;
-  lines.push(
-    "",
-    `Inventory totals: ${totalExtra} specialized tools/skills (${dormantCount} dormant).`,
-    "Strict Synergy Rule:",
-    "1. Pause before defaulting to a single brute-force tool (`bash` / `edit` / 1 skill).",
-    "2. Read-only inspection (`read`, `grep`, `find`, `ls`, read-only search) is open immediately; mutating/shell tools stay gated until you call `toolflow` (`action: \"plan\"`).",
-    "3. In `toolflow` plan, combine 2+ complementary capabilities above when they improve discovery, execution, or verification (and list any dormant tool names so `toolflow` activates them automatically).",
-    "</toolflow-synergy>"
-  );
+  if (strict) {
+    lines.push(
+      "",
+      `Inventory totals: ${totalExtra} specialized tools/skills (${dormantCount} dormant).`,
+      "Strict Synergy Rule:",
+      "1. Pause before defaulting to a single brute-force tool (`bash` / `edit` / 1 skill).",
+      "2. Read-only inspection (`read`, `grep`, `find`, `ls`, read-only search) is open immediately; mutating/shell tools stay gated until you call `toolflow` (`action: \"plan\"`).",
+      "3. In `toolflow` plan, combine 2+ complementary capabilities above when they improve discovery, execution, or verification (and list any dormant tool names so `toolflow` activates them automatically).",
+      "</toolflow-synergy>"
+    );
+  } else {
+    lines.push(
+      "",
+      `Inventory totals: ${totalExtra} specialized tools/skills (${dormantCount} dormant).`,
+      "Synergy Guidance (Advisory Radar Mode):",
+      "1. Prefer combining 2+ complementary capabilities above across Scout -> Craft -> Execute -> Verify when they improve the result.",
+      "2. Tools are not gated in advisory mode. Call `toolflow` (`action: \"plan\"` or `\"activate\"`) anytime to wake dormant tools or commit a multi-tool combo.",
+      "</toolflow-synergy>"
+    );
+  }
 
   return lines.join("\n");
 }

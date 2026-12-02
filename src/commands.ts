@@ -13,10 +13,11 @@ import type { ComboRecipe, ToolFlowSessionState } from "./types.js";
 import { openToolFlowWorkbench, pickComboRecipe, renderInventoryListText } from "./ui.js";
 
 const SUBCOMMANDS: readonly { name: string; description: string }[] = [
-  { name: "on", description: "Enable strict tool & skill synergy gate (default)" },
-  { name: "off", description: "Disable strict gate and clear toolflow badge" },
-  { name: "toggle", description: "Toggle strict gate on or off" },
-  { name: "status", description: "Show gate status, inventory counts, and current combo" },
+  { name: "on", description: "Enable ToolFlow advisory radar (default, non-blocking)" },
+  { name: "strict", description: "Enable strict planning gate before mutating/shell tools" },
+  { name: "off", description: "Disable ToolFlow and clear toolflow badge" },
+  { name: "toggle", description: "Toggle ToolFlow on or off" },
+  { name: "status", description: "Show mode status, inventory counts, and current combo" },
   { name: "list", description: "List discovered tools, skills, MCP servers, and dormant tools" },
   { name: "activate", description: "Pick or activate dormant/deferred tools by name" },
   { name: "compose", description: "Plan and launch a combo workflow (/toolflow compose <task>)" },
@@ -28,15 +29,16 @@ export const TOOLFLOW_HELP_TEXT = [
   "ToolFlow - Skill & Tool Synergy Orchestrator",
   "",
   "How it works automatically:",
-  "  ToolFlow runs on every substantive chat message. Read tools (read, grep, find, ls)",
-  "  stay open; before the first file edit or shell command, the agent commits a quick",
-  "  toolflow(action='plan') and activates any needed dormant tools automatically.",
+  "  ToolFlow runs in gentle advisory radar mode by default on substantive tasks,",
+  "  surfacing complementary skills/tools without blocking tool calls. Run",
+  "  /toolflow strict to enforce a toolflow(action='plan') step before mutations.",
   "",
   "Commands & Agent controls:",
   "  /toolflow                 Open interactive Toolbox & Synergy Workbench",
   "  /toolflow compose <task>  Generate and launch a tailored tool+skill combo",
-  "  /toolflow on | off        Enable (default) or disable strict synergy gate",
-  "  /toolflow toggle          Switch strict gate state",
+  "  /toolflow on | off        Enable advisory radar (default) or disable ToolFlow",
+  "  /toolflow strict          Enable opt-in strict planning gate before edits/shell",
+  "  /toolflow toggle          Switch ToolFlow on or off",
   "  /toolflow activate [name] Interactive picker (or name) for dormant/deferred tools",
   "  /toolflow list | status   Inspect tools, skills, MCP servers, and active combo",
   "  /toolflow reset           Restore pre-toolflow active tools and clear current plan",
@@ -48,21 +50,29 @@ function applyToggle(
   ctx: ExtensionCommandContext,
   state: ToolFlowSessionState,
   cwd: string,
-  nextEnabled: boolean
+  nextEnabled: boolean,
+  nextStrict = false
 ): void {
   state.enabled = nextEnabled;
-  saveToolFlowEnabled(nextEnabled);
+  state.strict = nextEnabled && nextStrict;
+  saveToolFlowEnabled(nextEnabled, state.strict);
   if (!nextEnabled) {
     state.requiresPlan = false;
     state.plannedThisRun = false;
     state.currentPlan = null;
     syncToolFlowStatusBar(ctx, state);
-    ctx.ui?.notify?.("ToolFlow strict gate disabled.", "info");
+    ctx.ui?.notify?.("ToolFlow disabled.", "info");
     return;
+  }
+  if (!state.strict) {
+    state.requiresPlan = false;
   }
   const inventory = collectCapabilityInventory(pi, cwd);
   syncToolFlowStatusBar(ctx, state, inventory);
-  ctx.ui?.notify?.("ToolFlow strict gate enabled.", "info");
+  ctx.ui?.notify?.(
+    state.strict ? "ToolFlow strict gate enabled." : "ToolFlow advisory radar enabled.",
+    "info"
+  );
 }
 
 function launchComboRecipe(
@@ -206,18 +216,28 @@ export function registerToolFlowCommand(
         return;
       }
 
-      if (lower === "on" || lower === "enable") {
-        applyToggle(pi, ctx, state, cwd, true);
+      if (lower === "on" || lower === "enable" || lower === "radar" || lower === "advisory") {
+        applyToggle(pi, ctx, state, cwd, true, false);
+        return;
+      }
+
+      if (lower === "strict" || lower === "strict on") {
+        applyToggle(pi, ctx, state, cwd, true, true);
+        return;
+      }
+
+      if (lower === "strict off") {
+        applyToggle(pi, ctx, state, cwd, true, false);
         return;
       }
 
       if (lower === "off" || lower === "disable") {
-        applyToggle(pi, ctx, state, cwd, false);
+        applyToggle(pi, ctx, state, cwd, false, false);
         return;
       }
 
       if (lower === "toggle") {
-        applyToggle(pi, ctx, state, cwd, !state.enabled);
+        applyToggle(pi, ctx, state, cwd, !state.enabled, state.strict);
         return;
       }
 
@@ -254,11 +274,11 @@ export function registerToolFlowCommand(
           : "(none committed in this run)";
         ctx.ui?.notify?.(
           [
-            `ToolFlow Status: ${state.enabled ? "ON (strict)" : "OFF"}`,
+            `ToolFlow Status: ${!state.enabled ? "OFF" : state.strict ? "ON (strict)" : "ON (radar)"}`,
             `Capabilities: ${extraCount} non-baseline (${inventory.dormantTools.length} dormant) | MCP servers: ${inventory.mcpServers.length}`,
             `Active combo: ${planSummary}`,
             `Blocked premature mutations this session: ${state.blockedAttempts}`,
-            "Tip: run /toolflow for workbench, /toolflow off to disable, or ask the agent directly.",
+            "Tip: run /toolflow for workbench, /toolflow strict for planning gate, or /toolflow off to disable.",
           ].join("\n"),
           "info"
         );
@@ -320,7 +340,8 @@ export function registerToolFlowCommand(
         const boardResult = await openToolFlowWorkbench(ctx, inventory, state, {
           onToggleGate: () => {
             state.enabled = !state.enabled;
-            saveToolFlowEnabled(state.enabled);
+            if (!state.enabled) state.strict = false;
+            saveToolFlowEnabled(state.enabled, state.strict);
             if (!state.enabled) {
               state.requiresPlan = false;
               state.plannedThisRun = false;

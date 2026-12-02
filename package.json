@@ -1,7 +1,7 @@
 {
   "name": "toolflow",
   "version": "6.0.1",
-  "description": "Skill and tool synergy orchestrator for Pi — live capability inventory, strict combo planning gate, dormant tool activation, and interactive workbench.",
+  "description": "Skill and tool synergy orchestrator for Pi — live capability radar, multi-tool combo recipes, dormant MCP/tool activation, and opt-in strict planning gate.",
   "type": "module",
   "main": "dist/index.js",
   "module": "dist/index.js",
@@ -10,7 +10,7 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "default": "./dist/index.js"
     }
   },
   "files": [
@@ -28,7 +28,7 @@
     "image": "https://raw.githubusercontent.com/3ZEROS12/toolflow/main/assets/hero-en.svg"
   },
   "scripts": {
-    "build": "tsup src/index.ts --format esm,cjs --dts --clean --external @earendil-works/pi-tui --external @earendil-works/pi-coding-agent --external @sinclair/typebox",
+    "build": "tsup src/index.ts --format esm --dts --clean --external @earendil-works/pi-tui --external @earendil-works/pi-coding-agent --external @sinclair/typebox",
     "typecheck": "tsc --noEmit",
     "pretest": "npm run build",
     "test": "npx tsx --test --test-concurrency=1 tests/*.test.ts",
@@ -40,7 +40,10 @@
     "pi-package",
     "pi-coding-agent",
     "pi-extension",
+    "skill",
     "skills",
+    "prompt",
+    "prompts",
     "tools",
     "mcp",
     "orchestration",

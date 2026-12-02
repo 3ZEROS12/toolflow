@@ -40,8 +40,9 @@ function filterEntries(inventory: CapabilityInventory, tab: WorkbenchTab): Capab
 
 export function renderInventoryListText(inventory: CapabilityInventory, state: ToolFlowSessionState): string {
   const specialized = inventory.entries.filter((e) => !e.isBaseline);
+  const modeText = !state.enabled ? "OFF" : state.strict ? "ON (strict)" : "ON (radar)";
   const lines: string[] = [
-    `ToolFlow Toolbox · ${inventory.workspace.name} · Gate: ${state.enabled ? "ON (strict)" : "OFF"}`,
+    `ToolFlow Toolbox · ${inventory.workspace.name} · Mode: ${modeText}`,
     `Capabilities: ${specialized.length} non-baseline (${inventory.dormantTools.length} dormant) | MCP servers: ${inventory.mcpServers.length}`,
   ];
 
@@ -111,7 +112,11 @@ export async function openToolFlowWorkbench(
           const items = getItems();
           if (cursor >= items.length) cursor = Math.max(0, items.length - 1);
 
-          const gateTag = state.enabled ? theme.fg("success", "STRICT ON") : theme.fg("warning", "OFF");
+          const gateTag = !state.enabled
+            ? theme.fg("warning", "OFF")
+            : state.strict
+              ? theme.fg("success", "STRICT ON")
+              : theme.fg("success", "RADAR ON");
           const out: string[] = [];
 
           out.push(

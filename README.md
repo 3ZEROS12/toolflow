@@ -22,13 +22,13 @@
 
 ## What It Solves
 
-When a [Pi](https://github.com/earendil-works/pi) environment has dozens of skills, extension tools, and deferred MCP servers installed, models often grab the first familiar tool (`read`, `bash`, or one skill) and rush linearly to completion. `toolflow` scans what is actually registered at runtime (`getAllTools`, `getCommands`, `getMcpServers`) and enforces a quick composition step before file mutations, helping models combine complementary tools and letting users discover how their installed toolbox fits together.
+When a [Pi](https://github.com/earendil-works/pi) environment has dozens of skills, extension tools, and deferred MCP servers installed, models often grab the first familiar tool (`read`, `bash`, or one skill) and rush linearly to completion. `toolflow` scans what is actually registered at runtime (`getAllTools`, `getCommands`, `getMcpServers`), surfaces complementary tools/skills on each task, wakes dormant tools on demand, and provides an opt-in strict composition gate before file mutations.
 
 ## Core Behavior
 
 - **Live capability inventory**: Groups installed tools, skills (`SKILL.md`), prompts, MCP tools, and dormant (`deferred` / `codemode`) tools into **Scout**, **Craft**, **Execute**, and **Verify** roles.
-- **Pre-flight synergy radar**: On each new substantive task, surfaces relevant cross-role companions via `before_agent_start` `message` without altering `systemPrompt`, keeping prompt caches intact.
-- **Strict by default (opt-out ready)**: Allows read-only inspection (`read`, `grep`, `find`, `ls`, `readOnlyHint` tools) immediately, while pausing mutating/shell tools until the model calls `toolflow` (`action: "plan"`). Dormant tools named in the plan are activated automatically. Run `/toolflow off` at any time to disable gating.
+- **Advisory synergy radar (default, non-blocking)**: On each new substantive task, surfaces relevant cross-role companions via `before_agent_start` `message` without altering `systemPrompt` or blocking tool calls, keeping prompt caches intact.
+- **Opt-in strict planning gate (`/toolflow strict`)**: When enabled, allows read-only inspection (`read`, `grep`, `find`, `ls`, `readOnlyHint` tools) immediately while pausing mutating/shell tools until the model calls `toolflow` (`action: "plan"`). Dormant tools named in a plan are activated automatically.
 - **Interactive workbench & recipes**: Run `/toolflow` to browse capabilities by role or activate dormant tools; run `/toolflow <task>` to draft and launch tailored multi-tool combo recipes.
 
 ## Commands & Config
@@ -41,14 +41,15 @@ pi install npm:toolflow
 | :--- | :--- |
 | `/toolflow` | Open interactive capability workbench (press `?` inside for guide) |
 | `/toolflow compose <task>` | Compose and run a tool+skill combo recipe |
-| `/toolflow on \| off` | Enable (default) or disable strict gating cleanly |
+| `/toolflow on \| off` | Enable advisory radar (default) or disable `toolflow` cleanly |
+| `/toolflow strict` | Enable opt-in strict planning gate before file edits/shell commands |
 | `/toolflow activate [name]` | Interactive picker (or name) for dormant/deferred tools |
-| `/toolflow list \| status` | Print inventory or gate status (`/toolflow help` for full guide) |
+| `/toolflow list \| status` | Print inventory or mode status (`/toolflow help` for full guide) |
 | `/toolflow reset` | Clear active combo plan and restore pre-toolflow active tools |
 
-You can also ask the agent in plain chat (`"show toolflow status"`, `"turn off toolflow"`, `"activate browser tools"`) — the `toolflow` tool supports `status`, `on`, `off`, `survey`, `plan`, and `activate`.
+You can also ask the agent in plain chat (`"show toolflow status"`, `"enable strict toolflow"`, `"turn off toolflow"`, `"activate browser tools"`) — the `toolflow` tool supports `status`, `on`, `strict`, `off`, `survey`, `plan`, and `activate`.
 
-Preference overrides (`enabled: false`) live in `~/.pi/agent/toolflow.json` (respecting `PI_CODING_AGENT_DIR` and isolated under `NODE_TEST_CONTEXT`) and are removed automatically when set back `on`. If `pi-anchor` is installed, active anchors for the current repository are surfaced alongside inventory suggestions.
+Preference overrides (`enabled: false` or `strict: true`) live in `~/.pi/agent/toolflow.json` (respecting `PI_CODING_AGENT_DIR` and isolated under `NODE_TEST_CONTEXT`) and are removed automatically when set back to default `on`. If `pi-anchor` is installed, active anchors for the current repository are surfaced alongside inventory suggestions.
 
 ## Development
 

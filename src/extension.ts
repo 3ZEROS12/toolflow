@@ -45,7 +45,7 @@ export default function toolflowExtension(pi: ExtensionAPI): void {
   let lastInventory: CapabilityInventory | undefined;
   let lastPrompt = "";
   let autocompleteRegistered = false;
-  const state: ToolFlowSessionState = createInitialSessionState(true);
+  const state: ToolFlowSessionState = createInitialSessionState(true, false);
 
   const getCwd = () => activeCwd || process.cwd();
   const setCwd = (cwd: string) => {
@@ -66,7 +66,9 @@ export default function toolflowExtension(pi: ExtensionAPI): void {
     const cwd = ctx.cwd || getCwd();
     setCwd(cwd);
 
-    state.enabled = loadToolFlowConfig().enabled;
+    const cfg = loadToolFlowConfig();
+    state.enabled = cfg.enabled;
+    state.strict = Boolean(cfg.enabled && cfg.strict);
     state.runId = 0;
     state.requiresPlan = false;
     state.plannedThisRun = false;
@@ -129,7 +131,7 @@ export default function toolflowExtension(pi: ExtensionAPI): void {
     }
 
     state.runId += 1;
-    state.requiresPlan = true;
+    state.requiresPlan = state.strict;
     state.plannedThisRun = false;
     state.currentPlan = null;
     state.lastIntentKey = computeIntentKey(promptText);
@@ -140,10 +142,11 @@ export default function toolflowExtension(pi: ExtensionAPI): void {
     return {
       message: {
         customType: "toolflow-synergy",
-        content: buildPreFlightSynergyMessage(promptText, inventory, candidates),
+        content: buildPreFlightSynergyMessage(promptText, inventory, candidates, state.strict),
         display: false,
         details: {
           runId: state.runId,
+          strict: state.strict,
           candidates: candidates.map((c) => c.name),
         },
       },

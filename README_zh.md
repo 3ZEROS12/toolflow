@@ -27,8 +27,8 @@
 ## 核心机制
 
 - **实时能力盘点**：通过 `getAllTools`、`getCommands` 与 `getMcpServers` 动态采集已启用工具、沉睡（`deferred` / `codemode`）工具与 `SKILL.md`，按 **侦察（Scout）/ 专项（Craft）/ 执行（Execute）/ 验收（Verify）** 分类。
-- **跨角色雷达提示**：新任务到来时通过 `before_agent_start` 的独立 `message` 浮现互补能力提示，不改写 `systemPrompt`，完整保留 Prompt Cache；普通寒暄与短追问自动放行。
-- **默认严格护航，支持随时关闭**：只读探查（`read`、`grep`、`find`、`ls` 及 `readOnlyHint` 只读工具）随时可用；首次修改文件或执行 Shell 前，需先调用 `toolflow`（`action: "plan"`）选定并说明工具组合（方案里提到的沉睡工具会自动激活）。可随时用 `/toolflow off` 关闭。
+- **默认温和雷达推荐（不拦截）**：新任务到来时通过 `before_agent_start` 的独立 `message` 浮现互补能力提示，不改写 `systemPrompt`、也不拦截工具调用，完整保留 Prompt Cache；普通寒暄与短追问自动跳过。
+- **可选严格护航门禁（`/toolflow strict`）**：开启后只读探查随时可用，首次修改文件或执行 Shell 前需先调用 `toolflow`（`action: "plan"`）选定工具组合（方案里提到的沉睡工具会自动激活）。可随时用 `/toolflow on` 切回温和模式或 `/toolflow off` 关闭。
 - **交互工作台与组合配方**：直接输入 `/toolflow` 浏览并管理手头装备，或输入 `/toolflow <想法>` 现场生成并启动多工具串联方案。
 
 ## 安装与常用命令
@@ -41,14 +41,15 @@ pi install npm:toolflow
 | :--- | :--- |
 | `/toolflow` | 打开交互式能力工作台（按 `?` 查看用法说明） |
 | `/toolflow compose <task>` | 基于当前已装装备生成并启动多工具组合方案 |
-| `/toolflow on \| off` | 开启（默认）或关闭严格搭配门禁 |
+| `/toolflow on \| off` | 开启温和雷达推荐（默认）或关闭 `toolflow` |
+| `/toolflow strict` | 开启严格规划门禁（首次修改/执行前需先 `plan`） |
 | `/toolflow activate [name]` | 交互选择（或按名）唤醒沉睡的 `deferred` / `codemode` 工具 |
-| `/toolflow list \| status` | 查看已发现的工具/Skills 或门禁状态（`/toolflow help` 查看指南） |
+| `/toolflow list \| status` | 查看已发现的工具/Skills 或当前模式状态（`/toolflow help` 查看指南） |
 | `/toolflow reset` | 清除当前组合计划并恢复初始活跃工具集 |
 
-你也可以直接在对话里让 agent 控制（例如“查看 toolflow 状态”、“关闭 toolflow”、“激活浏览器工具”），内置 `toolflow` 工具已支持 `status` / `on` / `off` / `activate`。
+你也可以直接在对话里让 agent 控制（例如“查看 toolflow 状态”、“开启 toolflow 严格模式”、“关闭 toolflow”、“激活浏览器工具”），内置 `toolflow` 工具已支持 `status` / `on` / `strict` / `off` / `activate`。
 
-关闭开关时配置保存在 `~/.pi/agent/toolflow.json`（遵守 `PI_CODING_AGENT_DIR` 与测试隔离），重新开启会自动清理该文件；若工作区启用了 `pi-anchor`，活动便签也会一并呈现在盘点摘要中。
+模式配置保存在 `~/.pi/agent/toolflow.json`（遵守 `PI_CODING_AGENT_DIR` 与测试隔离），恢复默认 `on` 时会自动清理该文件；若工作区启用了 `pi-anchor`，活动便签也会一并呈现在盘点摘要中。
 
 ## 本地开发与校验
 

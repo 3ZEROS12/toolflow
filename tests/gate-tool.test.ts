@@ -122,8 +122,8 @@ async function emit(h: MockHarness, event: string, payload: any): Promise<any> {
   return res;
 }
 
-describe("strict gate & toolflow tool", () => {
-  test("strict mode is ON by default, preserves Prompt Cache, gates mutations until planned, and auto-activates dormant tools", async () => {
+describe("advisory radar default, opt-in strict gate & toolflow tool", () => {
+  test("advisory radar is ON by default (non-blocking), preserves Prompt Cache, and opt-in strict mode gates mutations until planned", async () => {
     const repo = makeTempDir("toolflow-gate-");
     const configPath = path.join(makeTempDir("toolflow-cfg-"), "toolflow.json");
     const prevCfg = process.env.TOOLFLOW_CONFIG_PATH;
@@ -137,6 +137,7 @@ describe("strict gate & toolflow tool", () => {
       );
       const h = createMockHarness(repo);
       await emit(h, "session_start", { type: "session_start", reason: "startup" });
+      assert.ok(String(h.statuses.at(-1)).includes("radar"));
 
       // Greeting bypasses without locking or injecting context
       const greetRes = await emit(h, "before_agent_start", {
@@ -147,7 +148,7 @@ describe("strict gate & toolflow tool", () => {
       });
       assert.equal(greetRes, undefined);
 
-      // Substantive prompt injects non-cache-breaking custom message (never sets systemPrompt)
+      // Substantive prompt injects non-cache-breaking advisory message and never blocks mutating tools by default
       const taskRes = await emit(h, "before_agent_start", {
         type: "before_agent_start",
         messageType: "user",
@@ -158,6 +159,22 @@ describe("strict gate & toolflow tool", () => {
       assert.equal(taskRes.systemPrompt, undefined);
       assert.equal(taskRes.message.customType, "toolflow-synergy");
       assert.equal(taskRes.message.display, false);
+      assert.ok(taskRes.message.content.includes("Advisory Radar Mode"));
+      assert.equal(await emit(h, "tool_call", { type: "tool_call", toolName: "edit", input: {} }), undefined);
+      assert.equal(await emit(h, "tool_call", { type: "tool_call", toolName: "bash", input: {} }), undefined);
+
+      // Enabling strict mode activates gating on the next substantive task
+      const tfTool = h.tools.get("toolflow");
+      const strictOut = await tfTool.execute("st1", { action: "strict" }, undefined, undefined, h.ctx);
+      assert.ok(strictOut.content[0].text.includes("ON (strict gate)"));
+      assert.ok(String(h.statuses.at(-1)).includes("strict"));
+
+      await emit(h, "before_agent_start", {
+        type: "before_agent_start",
+        messageType: "user",
+        prompt: "Build a polished Word docx report with visual screenshot verification",
+        systemPrompt: "BASE_SYSTEM",
+      });
 
       // Read-only tools stay unblocked before planning
       assert.equal(await emit(h, "tool_call", { type: "tool_call", toolName: "read", input: { path: "a" } }), undefined);
@@ -170,7 +187,7 @@ describe("strict gate & toolflow tool", () => {
         undefined
       );
 
-      // Mutating tools are blocked before calling toolflow.plan
+      // Mutating tools are blocked in strict mode before calling toolflow.plan
       const editBlocked = await emit(h, "tool_call", { type: "tool_call", toolName: "edit", input: {} });
       assert.equal(editBlocked?.block, true);
       assert.ok(editBlocked.reason.includes("ToolFlow strict gate"));
@@ -179,7 +196,6 @@ describe("strict gate & toolflow tool", () => {
       assert.equal(bashBlocked?.block, true);
 
       // survey lists capabilities cleanly without prematurely lifting mutation gate
-      const tfTool = h.tools.get("toolflow");
       const surveyOut = await tfTool.execute("1", { action: "survey", goal: "docx report" }, undefined, undefined, h.ctx);
       assert.ok(surveyOut.content[0].text.includes("mcp__browser__shot"));
       const stillBlocked = await emit(h, "tool_call", { type: "tool_call", toolName: "write", input: {} });
@@ -230,7 +246,7 @@ describe("strict gate & toolflow tool", () => {
       assert.equal(refineRes, undefined);
       assert.equal(await emit(h, "tool_call", { type: "tool_call", toolName: "edit", input: {} }), undefined);
 
-      // Agent can inspect status and toggle strict gate via toolflow tool
+      // Agent can inspect status and switch between strict, off, and default advisory radar
       const statusOut = await tfTool.execute("s1", { action: "status" }, undefined, undefined, h.ctx);
       assert.ok(statusOut.content[0].text.includes("ON (strict gate)"));
       const offOut = await tfTool.execute("s2", { action: "off" }, undefined, undefined, h.ctx);
@@ -238,10 +254,11 @@ describe("strict gate & toolflow tool", () => {
       assert.equal(h.statuses.at(-1), undefined);
       assert.equal(await emit(h, "tool_call", { type: "tool_call", toolName: "edit", input: {} }), undefined);
       const onOut = await tfTool.execute("s3", { action: "on" }, undefined, undefined, h.ctx);
-      assert.ok(onOut.content[0].text.includes("ON"));
-      assert.ok(String(h.statuses.at(-1)).includes("strict"));
+      assert.ok(onOut.content[0].text.includes("ON (advisory radar)"));
+      assert.ok(String(h.statuses.at(-1)).includes("radar"));
 
-      // New substantive task resets strict gate for a fresh survey
+      // Re-enabling strict mode re-locks on a new substantive task
+      await tfTool.execute("s4", { action: "strict" }, undefined, undefined, h.ctx);
       await emit(h, "before_agent_start", {
         type: "before_agent_start",
         messageType: "user",
@@ -256,7 +273,7 @@ describe("strict gate & toolflow tool", () => {
     }
   });
 
-  test("user can turn toolflow off and back on, persisting cleanly without host pollution", async () => {
+  test("user can switch between off, strict, and default advisory radar cleanly without host pollution", async () => {
     const repo = makeTempDir("toolflow-off-");
     const configPath = path.join(makeTempDir("toolflow-cfg2-"), "toolflow.json");
     const prevCfg = process.env.TOOLFLOW_CONFIG_PATH;
@@ -265,13 +282,14 @@ describe("strict gate & toolflow tool", () => {
     try {
       const h1 = createMockHarness(repo);
       await emit(h1, "session_start", { type: "session_start", reason: "startup" });
+      assert.ok(String(h1.statuses.at(-1)).includes("radar"));
 
       const cmd = h1.commands.get("toolflow");
       await cmd.handler("off", h1.ctx);
       assert.equal(h1.statuses.at(-1), undefined);
       assert.equal(fs.existsSync(configPath), true);
 
-      // Reload in a second session: strict stays OFF
+      // Reload in a second session: stays OFF
       const h2 = createMockHarness(repo);
       await emit(h2, "session_start", { type: "session_start", reason: "reload" });
       assert.equal(h2.statuses.at(-1), undefined);
@@ -284,10 +302,15 @@ describe("strict gate & toolflow tool", () => {
       assert.equal(startRes, undefined);
       assert.equal(await emit(h2, "tool_call", { type: "tool_call", toolName: "edit", input: {} }), undefined);
 
-      // Re-enabling removes the override file cleanly
+      // Enabling strict persists strict:true
+      await h2.commands.get("toolflow").handler("strict", h2.ctx);
+      assert.equal(fs.existsSync(configPath), true);
+      assert.ok(String(h2.statuses.at(-1)).includes("strict"));
+
+      // Returning to default advisory radar ('on') removes the override file cleanly
       await h2.commands.get("toolflow").handler("on", h2.ctx);
       assert.equal(fs.existsSync(configPath), false);
-      assert.ok(String(h2.statuses.at(-1)).includes("strict"));
+      assert.ok(String(h2.statuses.at(-1)).includes("radar"));
     } finally {
       if (prevCfg === undefined) delete process.env.TOOLFLOW_CONFIG_PATH;
       else process.env.TOOLFLOW_CONFIG_PATH = prevCfg;
