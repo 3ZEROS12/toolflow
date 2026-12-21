@@ -10,8 +10,8 @@
 
 <p align="center">
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-7fbbb3?style=flat-square" alt="License: MIT" /></a>
-  <img src="https://img.shields.io/badge/Tests-13%20Pass-a7c080?style=flat-square" alt="Tests: 13 Pass" />
-  <img src="https://img.shields.io/badge/Pi_SDK-1.7%2B-d3c6aa?style=flat-square" alt="Pi SDK 1.7+" />
+  <img src="https://img.shields.io/badge/Tests-16%20Pass-a7c080?style=flat-square" alt="Tests: 16 Pass" />
+  <img src="https://img.shields.io/badge/Pi_SDK-1.10%2B-d3c6aa?style=flat-square" alt="Pi SDK 1.10+" />
 </p>
 
 <p align="center">
@@ -53,7 +53,7 @@ Preference overrides (`enabled: false` or `strict: true`) live in `~/.pi/agent/t
 
 ## Development
 
-Requires `@earendil-works/pi-coding-agent` and `@earendil-works/pi-tui` (`>= 1.7.0`):
+Requires `@earendil-works/pi-coding-agent` and `@earendil-works/pi-tui` (`>= 1.10.0`):
 
 ```bash
 npm install

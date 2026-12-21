@@ -10,8 +10,8 @@
 
 <p align="center">
   <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-7fbbb3?style=flat-square" alt="License: MIT" /></a>
-  <img src="https://img.shields.io/badge/Tests-13%20Pass-a7c080?style=flat-square" alt="Tests: 13 Pass" />
-  <img src="https://img.shields.io/badge/Pi_SDK-1.7%2B-d3c6aa?style=flat-square" alt="Pi SDK 1.7+" />
+  <img src="https://img.shields.io/badge/Tests-16%20Pass-a7c080?style=flat-square" alt="Tests: 16 Pass" />
+  <img src="https://img.shields.io/badge/Pi_SDK-1.10%2B-d3c6aa?style=flat-square" alt="Pi SDK 1.10+" />
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 
 ## 解决什么问题
 
-当你在 [Pi](https://github.com/earendil-works/pi) 里装了很多 Skills、扩展插件和 MCP 服务时，模型常常习惯只顺手抓一个 `bash`、`read` 或单一 Skill 直接撸完，导致大半装备处于闲置或折叠状态；用户自己也很难记住每件工具该怎么配对。`toolflow` 直接向 Pi 1.7 运行时采集全部真实能力，在动手改代码前做一次轻量的跨工具搭配规划，帮你和模型把装好的插件组合用出更好的效果。
+当你在 [Pi](https://github.com/earendil-works/pi) 里装了很多 Skills、扩展插件和 MCP 服务时，模型常常习惯只顺手抓一个 `bash`、`read` 或单一 Skill 直接撸完，导致大半装备处于闲置或折叠状态；用户自己也很难记住每件工具该怎么配对。`toolflow` 直接向 Pi 1.10 运行时采集全部真实能力，在动手改代码前做一次轻量的跨工具搭配规划，帮你和模型把装好的插件组合用出更好的效果。
 
 ## 核心机制
 
@@ -53,7 +53,7 @@ pi install npm:toolflow
 
 ## 本地开发与校验
 
-依赖 `@earendil-works/pi-coding-agent` 与 `@earendil-works/pi-tui`（`>= 1.7.0`）：
+依赖 `@earendil-works/pi-coding-agent` 与 `@earendil-works/pi-tui`（`>= 1.10.0`）：
 
 ```bash
 npm install

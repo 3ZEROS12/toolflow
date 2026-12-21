@@ -1,6 +1,6 @@
 import type { ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Key, matchesKey } from "@earendil-works/pi-tui";
-import { cleanCapabilityName } from "./inventory.js";
+import { cleanCapabilityName, formatPendingNamespaceSummary } from "./inventory.js";
 import type {
   CapabilityEntry,
   CapabilityInventory,
@@ -45,6 +45,12 @@ export function renderInventoryListText(inventory: CapabilityInventory, state: T
     `ToolFlow Toolbox · ${inventory.workspace.name} · Mode: ${modeText}`,
     `Capabilities: ${specialized.length} non-baseline (${inventory.dormantTools.length} dormant) | MCP servers: ${inventory.mcpServers.length}`,
   ];
+
+  if (inventory.pendingNamespaces.length > 0) {
+    lines.push(
+      `Initializing namespaces (tools not listed yet): ${formatPendingNamespaceSummary(inventory.pendingNamespaces)}`
+    );
+  }
 
   if (state.currentPlan) {
     lines.push(

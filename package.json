@@ -1,6 +1,6 @@
 {
   "name": "toolflow",
-  "version": "6.0.2",
+  "version": "6.0.3",
   "description": "Skill and tool synergy orchestrator for Pi — live capability radar, multi-tool combo recipes, dormant MCP/tool activation, and opt-in strict planning gate.",
   "type": "module",
   "main": "dist/index.js",
@@ -62,8 +62,8 @@
     "@sinclair/typebox": "*"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "^1.7.0",
-    "@earendil-works/pi-tui": "^1.7.0",
+    "@earendil-works/pi-coding-agent": "^1.10.0",
+    "@earendil-works/pi-tui": "^1.10.0",
     "@sinclair/typebox": "^0.34.52",
     "@types/node": "^20.17.0",
     "tsup": "^8.5.1",

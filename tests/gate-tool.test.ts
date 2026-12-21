@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import type { ExtensionAPI, ToolInfo } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, PendingNamespace, ToolInfo } from "@earendil-works/pi-coding-agent";
 import toolflowExtension from "../src/extension.js";
 
 const tempDirs: string[] = [];
@@ -32,7 +32,11 @@ interface MockHarness {
   ctx: any;
 }
 
-function createMockHarness(cwd: string, initialActive = ["read", "edit", "write", "bash", "toolflow"]): MockHarness {
+function createMockHarness(
+  cwd: string,
+  initialActive = ["read", "edit", "write", "bash", "toolflow"],
+  pendingNamespaces: PendingNamespace[] = []
+): MockHarness {
   const handlers = new Map<string, Array<(event: any, ctx: any) => Promise<any>>>();
   const tools = new Map<string, any>();
   const commands = new Map<string, any>();
@@ -91,6 +95,7 @@ function createMockHarness(cwd: string, initialActive = ["read", "edit", "write"
     },
     getCommands: () => slashCommands as any,
     getMcpServers: () => [{ name: "search", config: {}, extensionPath: "mcp.ts" }] as any,
+    getPendingNamespaces: () => pendingNamespaces,
     sendUserMessage: (msg: string) => {
       sentUserMessages.push(msg);
     },
@@ -267,6 +272,51 @@ describe("advisory radar default, opt-in strict gate & toolflow tool", () => {
       });
       const reLocked = await emit(h, "tool_call", { type: "tool_call", toolName: "edit", input: {} });
       assert.equal(reLocked?.block, true);
+    } finally {
+      if (prevCfg === undefined) delete process.env.TOOLFLOW_CONFIG_PATH;
+      else process.env.TOOLFLOW_CONFIG_PATH = prevCfg;
+    }
+  });
+
+  test("pending MCP namespaces surface in status, survey, and preflight only while connecting", async () => {
+    const repo = makeTempDir("toolflow-pending-");
+    const configPath = path.join(makeTempDir("toolflow-cfg3-"), "toolflow.json");
+    const prevCfg = process.env.TOOLFLOW_CONFIG_PATH;
+    process.env.TOOLFLOW_CONFIG_PATH = configPath;
+    try {
+      const emptyHarness = createMockHarness(repo);
+      await emit(emptyHarness, "session_start", { type: "session_start", reason: "startup" });
+      const emptyTool = emptyHarness.tools.get("toolflow");
+      const emptyStatus = await emptyTool.execute("s0", { action: "status" }, undefined, undefined, emptyHarness.ctx);
+      const emptySurvey = await emptyTool.execute("s1", { action: "survey" }, undefined, undefined, emptyHarness.ctx);
+      assert.equal(emptyStatus.content[0].text.includes("Initializing namespaces"), false);
+      assert.equal(emptySurvey.content[0].text.includes("Initializing namespaces"), false);
+      assert.deepEqual(emptyStatus.details.pendingNamespaces, []);
+
+      const pending: PendingNamespace[] = [
+        {
+          namespace: { name: "mcp__docs", description: "Docs server connecting" },
+          ready: new Promise<void>(() => {}),
+        },
+      ];
+      const h = createMockHarness(repo, undefined, pending);
+      await emit(h, "session_start", { type: "session_start", reason: "startup" });
+      const tfTool = h.tools.get("toolflow");
+      const statusOut = await tfTool.execute("p1", { action: "status" }, undefined, undefined, h.ctx);
+      const surveyOut = await tfTool.execute("p2", { action: "survey" }, undefined, undefined, h.ctx);
+      assert.ok(statusOut.content[0].text.includes("Initializing namespaces (tools not listed yet): mcp__docs (docs): Docs server connecting"));
+      assert.ok(surveyOut.content[0].text.includes("Initializing namespaces (tools not listed yet):"));
+      assert.ok(surveyOut.content[0].text.includes("- mcp__docs — Docs server connecting"));
+      assert.deepEqual(statusOut.details.pendingNamespaces, ["mcp__docs"]);
+
+      const preflight = await emit(h, "before_agent_start", {
+        type: "before_agent_start",
+        messageType: "user",
+        prompt: "Search documentation and build a docx report",
+        systemPrompt: "BASE_SYSTEM",
+      });
+      assert.equal(preflight.systemPrompt, undefined);
+      assert.ok(preflight.message.content.includes("Initializing namespaces (tools not listed yet): mcp__docs (docs): Docs server connecting"));
     } finally {
       if (prevCfg === undefined) delete process.env.TOOLFLOW_CONFIG_PATH;
       else process.env.TOOLFLOW_CONFIG_PATH = prevCfg;

@@ -43,11 +43,19 @@ export interface AnchorHint {
   nextStep?: string;
 }
 
+export interface PendingNamespaceSummary {
+  name: string;
+  cleanName: string;
+  description?: string;
+  instructions?: string;
+}
+
 export interface CapabilityInventory {
   cwd: string;
   generatedAt: number;
   entries: CapabilityEntry[];
   mcpServers: string[];
+  pendingNamespaces: PendingNamespaceSummary[];
   activeToolNames: string[];
   dormantTools: CapabilityEntry[];
   byRole: Record<CapabilityRole, CapabilityEntry[]>;

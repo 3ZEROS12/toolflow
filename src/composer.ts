@@ -1,4 +1,5 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { formatPendingNamespaceSummary } from "./inventory.js";
 import { selectSynergyCandidates } from "./matcher.js";
 import type {
   CapabilityEntry,
@@ -47,6 +48,12 @@ export function buildPreFlightSynergyMessage(
       .map((a) => (a.nextStep ? `${a.title} -> next: ${a.nextStep}` : a.title))
       .join(" ; ");
     lines.push(`Active Anchors: ${anchorSummary}`);
+  }
+
+  if (inventory.pendingNamespaces.length > 0) {
+    lines.push(
+      `Initializing namespaces (tools not listed yet): ${formatPendingNamespaceSummary(inventory.pendingNamespaces)}`
+    );
   }
 
   if (chosen.length > 0) {
@@ -269,7 +276,7 @@ export async function composeComboRecipes(
   const timeout = setTimeout(() => controller.abort(), 15000);
   try {
     const reqOpts: Record<string, any> = { maxTokens: 1400, signal: controller.signal };
-    if (model.reasoning) reqOpts.reasoning = model.thinkingLevelMap?.off === null ? "minimal" : "off";
+    if (model.reasoning && model.thinkingLevelMap?.off === null) reqOpts.reasoning = "minimal";
     const stream = ctx.modelRegistry.streamSimple(
       model,
       {

@@ -1,7 +1,12 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
 import { activateRequestedTools, asToolHost, syncToolFlowStatusBar } from "./gate.js";
-import { cleanCapabilityName, collectCapabilityInventory, readSkillExcerpt } from "./inventory.js";
+import {
+  cleanCapabilityName,
+  collectCapabilityInventory,
+  formatPendingNamespaceSummary,
+  readSkillExcerpt,
+} from "./inventory.js";
 import { selectSynergyCandidates } from "./matcher.js";
 import { getToolFlowConfigPath, saveToolFlowEnabled } from "./storage.js";
 import type { CapabilityEntry, CapabilityRole, ComboStep, ToolFlowSessionState } from "./types.js";
@@ -119,6 +124,11 @@ export function registerToolFlowTool(
                 `ToolFlow Status: ${modeLabel}`,
                 `Config path: ${getToolFlowConfigPath()}`,
                 `Capabilities: ${extraCount} non-baseline (${inventory.dormantTools.length} dormant) | MCP servers: ${inventory.mcpServers.length}`,
+                ...(inventory.pendingNamespaces.length > 0
+                  ? [
+                      `Initializing namespaces (tools not listed yet): ${formatPendingNamespaceSummary(inventory.pendingNamespaces)}`,
+                    ]
+                  : []),
                 `Active combo: ${planSummary}`,
                 `Blocked premature mutations this session: ${state.blockedAttempts}`,
               ].join("\n"),
@@ -128,6 +138,7 @@ export function registerToolFlowTool(
             enabled: state.enabled,
             strict: state.strict,
             dormantCount: inventory.dormantTools.length,
+            pendingNamespaces: inventory.pendingNamespaces.map((ns) => ns.name),
             blockedAttempts: state.blockedAttempts,
           },
         };
@@ -186,6 +197,16 @@ export function registerToolFlowTool(
           ...(specialized.length > 0 ? specialized.map(formatEntryLine) : ["- (none registered beyond baseline tools)"])
         );
 
+        if (inventory.pendingNamespaces.length > 0) {
+          sections.push(
+            "",
+            "Initializing namespaces (tools not listed yet):",
+            ...inventory.pendingNamespaces.map(
+              (ns) => `- ${ns.name}${ns.description ? ` — ${ns.description}` : ""}`
+            )
+          );
+        }
+
         if (inventory.anchors.length > 0) {
           sections.push(
             "",
@@ -199,6 +220,7 @@ export function registerToolFlowTool(
           details: {
             totalSpecialized: specialized.length,
             dormantCount: inventory.dormantTools.length,
+            pendingNamespaces: inventory.pendingNamespaces.map((ns) => ns.name),
           },
         };
       }

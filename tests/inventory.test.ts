@@ -4,7 +4,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { RegisteredMcpServer, SlashCommandInfo, ToolInfo } from "@earendil-works/pi-coding-agent";
-import { collectCapabilityInventory } from "../src/inventory.js";
+import { collectCapabilityInventory, formatPendingNamespaceSummary } from "../src/inventory.js";
 
 const tempDirs: string[] = [];
 
@@ -121,6 +121,48 @@ describe("inventory", () => {
     const browser = inv.entries.find((e) => e.name === "browser_screenshot");
     assert.ok(browser);
     assert.equal(browser.role, "verify");
+  });
+
+  test("collects pending namespaces from getPendingNamespaces with clean names and dedup, empty when none", () => {
+    const repo = makeTempDir("toolflow-pending-");
+    const pending = [
+      {
+        namespace: {
+          name: "mcp__docs",
+          description: "Docs MCP server still connecting",
+          instructions: "Prefer search first.",
+        },
+        ready: Promise.resolve(),
+      },
+      {
+        namespace: { name: "mcp__docs", description: "Duplicate declaration" },
+        ready: Promise.resolve(),
+      },
+      {
+        namespace: { name: "mcp__browser", description: "Browser server connecting" },
+        ready: Promise.resolve(),
+      },
+    ];
+    const inv = collectCapabilityInventory(
+      { getPendingNamespaces: () => pending },
+      repo
+    );
+    assert.deepEqual(
+      inv.pendingNamespaces.map((ns) => ns.name),
+      ["mcp__docs", "mcp__browser"]
+    );
+    assert.equal(inv.pendingNamespaces[0].cleanName, "docs");
+    assert.equal(inv.pendingNamespaces[0].description, "Docs MCP server still connecting");
+    assert.equal(inv.pendingNamespaces[0].instructions, "Prefer search first.");
+    assert.equal(inv.pendingNamespaces[1].cleanName, "browser");
+    assert.equal(
+      formatPendingNamespaceSummary(inv.pendingNamespaces),
+      "mcp__docs (docs): Docs MCP server still connecting, mcp__browser (browser): Browser server connecting"
+    );
+
+    const emptyInv = collectCapabilityInventory({}, repo);
+    assert.deepEqual(emptyInv.pendingNamespaces, []);
+    assert.equal(formatPendingNamespaceSummary(emptyInv.pendingNamespaces), "");
   });
 
   test("reads workspace-scoped active anchors when ANCHOR_DIR is set without leaking sibling repos", () => {

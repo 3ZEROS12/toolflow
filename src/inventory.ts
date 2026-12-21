@@ -1,12 +1,13 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import type { RegisteredMcpServer, SlashCommandInfo, ToolInfo } from "@earendil-works/pi-coding-agent";
+import type { PendingNamespace, RegisteredMcpServer, SlashCommandInfo, ToolInfo } from "@earendil-works/pi-coding-agent";
 import { loadWorkspaceAnchorHints } from "./storage.js";
 import type {
   CapabilityEntry,
   CapabilityInventory,
   CapabilityKind,
   CapabilityRole,
+  PendingNamespaceSummary,
   ToolExposureKind,
   WorkspaceSnapshot,
 } from "./types.js";
@@ -16,6 +17,7 @@ export interface InventoryHost {
   getActiveTools?: () => readonly string[];
   getCommands?: () => readonly SlashCommandInfo[];
   getMcpServers?: () => readonly RegisteredMcpServer[];
+  getPendingNamespaces?: () => readonly PendingNamespace[];
 }
 
 export const BASELINE_TOOL_NAMES = new Set([
@@ -63,6 +65,26 @@ export function cleanCapabilityName(raw: string): string {
     if (parts.length >= 3) clean = `${parts[1]}/${parts.slice(2).join("_")}`;
   }
   return clean.replace(/^pi-/, "").trim() || raw;
+}
+
+function cleanNamespaceName(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("mcp__")) {
+    const rest = trimmed.slice("mcp__".length).trim();
+    if (rest) return rest;
+  }
+  return cleanCapabilityName(trimmed);
+}
+
+export function formatPendingNamespaceSummary(pending: readonly PendingNamespaceSummary[], max = 6): string {
+  const shown = pending.slice(0, max).map((ns) => {
+    const label = ns.cleanName && ns.cleanName !== ns.name ? `${ns.name} (${ns.cleanName})` : ns.name;
+    if (!ns.description) return label;
+    const desc = ns.description.length > 80 ? `${ns.description.slice(0, 77)}...` : ns.description;
+    return `${label}: ${desc}`;
+  });
+  const extra = pending.length - shown.length;
+  return extra > 0 ? `${shown.join(", ")} (+${extra} more)` : shown.join(", ");
 }
 
 function readSkillSummary(filePath: string | undefined): string | undefined {
@@ -238,6 +260,23 @@ export function collectCapabilityInventory(host: InventoryHost, cwd: string): Ca
   const activeSet = new Set(activeToolNames);
   const rawCommands = host.getCommands?.() ?? [];
   const mcpServers = (host.getMcpServers?.() ?? []).map((s) => s.name).filter(Boolean);
+  const pendingNamespaces: PendingNamespaceSummary[] = [];
+  const seenPending = new Set<string>();
+  for (const pending of host.getPendingNamespaces?.() ?? []) {
+    const ns = pending?.namespace;
+    const rawName = typeof ns?.name === "string" ? ns.name.trim() : "";
+    if (!rawName || seenPending.has(rawName)) continue;
+    seenPending.add(rawName);
+    const summary: PendingNamespaceSummary = {
+      name: rawName,
+      cleanName: cleanNamespaceName(rawName),
+    };
+    const description = typeof ns?.description === "string" ? ns.description.trim() : "";
+    if (description) summary.description = description;
+    const instructions = typeof ns?.instructions === "string" ? ns.instructions.trim() : "";
+    if (instructions) summary.instructions = instructions;
+    pendingNamespaces.push(summary);
+  }
 
   const entries: CapabilityEntry[] = [];
   const seenIds = new Set<string>();
@@ -330,6 +369,7 @@ export function collectCapabilityInventory(host: InventoryHost, cwd: string): Ca
     generatedAt: Date.now(),
     entries,
     mcpServers,
+    pendingNamespaces,
     activeToolNames,
     dormantTools,
     byRole,

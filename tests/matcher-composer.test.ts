@@ -115,6 +115,21 @@ describe("matcher and composer", () => {
     assert.equal(/[\u4e00-\u9fa5]/.test(preflight), false);
   });
 
+  test("preflight synergy message surfaces pending namespaces only while they are connecting", () => {
+    const base = sampleInventory();
+    const emptyMsg = buildPreFlightSynergyMessage("search the web for docs", base, [], false);
+    assert.equal(emptyMsg.includes("Initializing namespaces"), false);
+
+    const withPending = {
+      ...base,
+      pendingNamespaces: [
+        { name: "mcp__docs", cleanName: "docs", description: "Docs server connecting" },
+      ],
+    };
+    const pendingMsg = buildPreFlightSynergyMessage("search the web for docs", withPending, [], false);
+    assert.ok(pendingMsg.includes("Initializing namespaces (tools not listed yet): mcp__docs (docs): Docs server connecting"));
+  });
+
   test("composeComboRecipes parses model output safely and falls back cleanly offline", async () => {
     const inv = sampleInventory();
 
